@@ -111,7 +111,14 @@ public class HardwareTest extends Instrumentation {
         check(standalone.down(key(30,KEYCODE_A,ACTION_DOWN,t++)));
         check(standalone.up(key(30,KEYCODE_A,ACTION_UP,t++)));
         check(standalone.up(key(42,KEYCODE_SHIFT_LEFT,ACTION_UP,t++)));
-        check(text.toString().equals("rff:งษ"));
+        check(standalone.down(key(18,KEYCODE_E,ACTION_DOWN,t++)));
+        check(standalone.up(key(18,KEYCODE_E,ACTION_UP,t++)));
+        check(text.toString().equals("rff:งษห"));
+        // Thai text uses physical E, while Ctrl+E follows English Colemak F.
+        check(standalone.down(new KeyEvent(t,t++,ACTION_DOWN,KEYCODE_E,0,META_CTRL_ON,7,18)));
+        check(standalone.up(key(18,KEYCODE_E,ACTION_UP,t++)));
+        check(events.size()==2 && events.get(0).getKeyCode()==KEYCODE_F && events.get(0).isCtrlPressed());
+        events.clear();
         t+=500;
         check(standalone.down(key(31,KEYCODE_S,ACTION_DOWN,t++)));
         check(standalone.down(key(32,KEYCODE_D,ACTION_DOWN,t++)));

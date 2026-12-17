@@ -19,7 +19,7 @@ Choose a file in setup. Edit the draft or import UTF-8 text (128 KiB maximum). *
 | --- | --- |
 | [kanata.kbd](assets/kanata.kbd) | Physical remaps, tap-holds, overrides and timed layer chords |
 | [colemak-dhm.kcm](assets/colemak-dhm.kcm) | English, with the custom ZXCDVKH bottom row |
-| [manoonchai.kcm](assets/manoonchai.kcm) | Thai characters, Shift, Caps Lock and Right Alt |
+| [manoonchai.kcm](assets/manoonchai.kcm) | Standard Manoonchai on QWERTY positions, including Shift, Caps Lock and Right Alt |
 
 To test a remap, change `h left` to `h home` in the SuperDuper layer and apply. Toggling off Kanata physical keymaps leaves both language translations active. Android stores Kanatan settings separately from any other keyboard app.
 
@@ -46,4 +46,4 @@ To install the app and its instrumented test package on a test emulator, set AND
 
 - [Kanata configuration](https://github.com/narze/dotfiles/blob/a586ace9f841c8427089f4e57e9490cdf1c5aaff/chezmoi/private_dot_config/kanata/kanata.kbd) from narze/dotfiles
 - [Colemak Mod-DH](https://github.com/ColemakMods/mod-dh/tree/d9398d57695089658841f3dc62827ae814aef8c4) adapted to the custom Matrix positions, [CC0](assets/Colemak-CC0.txt)
-- [Manoonchai Kiimo](https://github.com/Manoonchai/kiimo/tree/c51da722b9d95ed579b47939209c5c96d7888e60) adapted for the English shortcut positions, [MIT](assets/Kiimo-MIT.txt)
+- [Manoonchai Kiimo](https://github.com/Manoonchai/kiimo/tree/c51da722b9d95ed579b47939209c5c96d7888e60) standard Manoonchai v1.0 for the 47 printable positions, [MIT](assets/Kiimo-MIT.txt)

@@ -10,6 +10,13 @@ class LayoutTest {
             Kcm k=row.charAt(0)>127?th:en;
             for (int i=0;i<row.length();i++) check(k.text(start+i,"base").equals(row.substring(i,i+1)));
         }
+        String positions="QWERTYUIOPASDFGHJKLZXCVBNM";
+        for (char key:positions.toCharArray()) {
+            int scan=Kanata.scans.get(String.valueOf(Character.toLowerCase(key)));
+            check(String.valueOf(key).equals(th.key(scan)));
+        }
+        check("SEMICOLON".equals(th.key(39)));
+        check("ห".equals(th.translate(18,false,false,true)));
         check("ษ".equals(th.translate(30,true,false,false)));
         check("๑".equals(th.translate(2,false,false,true)));
         check("x".equals(Kcm.parse(english.replace("base: 'a'","base: 'x'")).text(30,"base")));

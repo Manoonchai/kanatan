@@ -44,7 +44,19 @@ public final class Config extends Activity {
     }
     static String source(Context context,String name) {
         String saved=KeyboardService.preferences(context).getString(name,null);
+        // Applying the previous default in the editor saved a copy as a preference.
+        // Only that exact copy should follow the new bundled layout.
+        if (TH.equals(name) && saved!=null && legacyThaiDefault(saved)) return bundled(context,name);
         return saved==null?bundled(context,name):saved;
+    }
+    private static boolean legacyThaiDefault(String text) {
+        try {
+            byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            return new java.math.BigInteger(1,digest).toString(16).equals(
+                "ffe7a612aeff498bdb9001794c3a46e28d86b4d01317a680d82678411e973dd0");
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
     static Kanata apply(Context context,String text) {
         if (text.getBytes(StandardCharsets.UTF_8).length>LIMIT)

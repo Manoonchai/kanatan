@@ -1,5 +1,5 @@
 # License: MIT
-# Thai ManoonchaiColemakZXCVD v1.0
+# Thai Manoonchai v1.0
 
 type OVERLAY
 
@@ -18,35 +18,35 @@ map key 12 MINUS
 map key 13 EQUALS
 map key 16 Q
 map key 17 W
-map key 18 F
-map key 19 P
-map key 20 B
-map key 21 J
-map key 22 L
-map key 23 U
-map key 24 Y
-map key 25 SEMICOLON
+map key 18 E
+map key 19 R
+map key 20 T
+map key 21 Y
+map key 22 U
+map key 23 I
+map key 24 O
+map key 25 P
 map key 26 LEFT_BRACKET
 map key 27 RIGHT_BRACKET
 map key 30 A
-map key 31 R
-map key 32 S
-map key 33 T
+map key 31 S
+map key 32 D
+map key 33 F
 map key 34 G
-map key 35 M
-map key 36 N
-map key 37 E
-map key 38 I
-map key 39 O
+map key 35 H
+map key 36 J
+map key 37 K
+map key 38 L
+map key 39 SEMICOLON
 map key 40 APOSTROPHE
 map key 43 BACKSLASH
 map key 44 Z
 map key 45 X
 map key 46 C
-map key 47 D
-map key 48 V
-map key 49 K
-map key 50 H
+map key 47 V
+map key 48 B
+map key 49 N
+map key 50 M
 map key 51 COMMA
 map key 52 PERIOD
 map key 53 SLASH
@@ -168,14 +168,12 @@ key EQUALS {
     ralt: '\u00d7'
 }
 
-
 key Q {
     label: '\u0e43'
     base: '\u0e43'
     shift: '\u0e12'
     capslock: '\u0e12'
     capslock+shift: '\u0e43'
-    ralt: '\u0071'
 }
 
 key W {
@@ -184,46 +182,41 @@ key W {
     shift: '\u0e0f'
     capslock: '\u0e0f'
     capslock+shift: '\u0e15'
-    ralt: '\u0077'
 }
 
-key F {
+key E {
     label: '\u0e2b'
     base: '\u0e2b'
     shift: '\u0e0b'
     capslock: '\u0e0b'
     capslock+shift: '\u0e2b'
-    ralt: '\u0066'
 }
 
-key P {
+key R {
     label: '\u0e25'
     base: '\u0e25'
     shift: '\u0e0d'
     capslock: '\u0e0d'
     capslock+shift: '\u0e25'
-    ralt: '\u0070'
 }
 
-key B {
+key T {
     label: '\u0e2a'
     base: '\u0e2a'
     shift: '\u0e1f'
     capslock: '\u0e1f'
     capslock+shift: '\u0e2a'
-    ralt: '\u0062'
 }
 
-key J {
+key Y {
     label: '\u0e1b'
     base: '\u0e1b'
     shift: '\u0e09'
     capslock: '\u0e09'
     capslock+shift: '\u0e1b'
-    ralt: '\u006a'
 }
 
-key L {
+key U {
     label: '\u0e31'
     base: '\u0e31'
     shift: '\u0e36'
@@ -232,32 +225,28 @@ key L {
     ralt: '\u0e3a'
 }
 
-key U {
+key I {
     label: '\u0e01'
     base: '\u0e01'
     shift: '\u0e18'
     capslock: '\u0e18'
     capslock+shift: '\u0e01'
-    ralt: '\u0075'
 }
 
-key Y {
+key O {
     label: '\u0e34'
     base: '\u0e34'
     shift: '\u0e10'
     capslock: '\u0e10'
     capslock+shift: '\u0e34'
-    ralt: '\u0079'
 }
 
-key SEMICOLON {
+key P {
     label: '\u0e1a'
     base: '\u0e1a'
     shift: '\u0e0e'
     capslock: '\u0e0e'
     capslock+shift: '\u0e1a'
-    ralt: '\u003b'
-    ralt+shift: '\u003a'
 }
 
 key LEFT_BRACKET {
@@ -299,7 +288,7 @@ key A {
     ralt: '\u25cc'
 }
 
-key R {
+key S {
     label: '\u0e40'
     base: '\u0e40'
     shift: '\u0e16'
@@ -308,7 +297,7 @@ key R {
     ralt: '\u0e4f'
 }
 
-key S {
+key D {
     label: '\u0e23'
     base: '\u0e23'
     shift: '\u0e41'
@@ -317,7 +306,7 @@ key S {
     ralt: '\u0e5b'
 }
 
-key T {
+key F {
     label: '\u0e19'
     base: '\u0e19'
     shift: '\u0e0a'
@@ -332,10 +321,9 @@ key G {
     shift: '\u0e1e'
     capslock: '\u0e1e'
     capslock+shift: '\u0e21'
-    ralt: '\u0067'
 }
 
-key M {
+key H {
     label: '\u0e2d'
     base: '\u0e2d'
     shift: '\u0e1c'
@@ -344,7 +332,7 @@ key M {
     ralt: '\u0e4d'
 }
 
-key N {
+key J {
     label: '\u0e32'
     base: '\u0e32'
     shift: '\u0e33'
@@ -353,7 +341,7 @@ key N {
     ralt: '\u0e45'
 }
 
-key E {
+key K {
     label: '\u0e48'
     base: '\u0e48'
     shift: '\u0e02'
@@ -362,22 +350,22 @@ key E {
     ralt: '\u0e03'
 }
 
-key I {
+key L {
     label: '\u0e49'
     base: '\u0e49'
     shift: '\u0e42'
     capslock: '\u0e42'
     capslock+shift: '\u0e49'
-    ralt: '\u0069'
 }
 
-key O {
+key SEMICOLON {
     label: '\u0e27'
     base: '\u0e27'
     shift: '\u0e20'
     capslock: '\u0e20'
     capslock+shift: '\u0e27'
-    ralt: '\u006f'
+    ralt: '\u003b'
+    ralt+shift: '\u003a'
 }
 
 key APOSTROPHE {
@@ -389,7 +377,6 @@ key APOSTROPHE {
     ralt: '\u0027'
     ralt+shift: '\u0022'
 }
-
 
 key Z {
     label: '\u0e38'
@@ -406,7 +393,6 @@ key X {
     shift: '\u0e1d'
     capslock: '\u0e1d'
     capslock+shift: '\u0e44'
-    ralt: '\u0078'
 }
 
 key C {
@@ -418,25 +404,23 @@ key C {
     ralt: '\u0e5a'
 }
 
-key D {
+key V {
     label: '\u0e22'
     base: '\u0e22'
     shift: '\u0e13'
     capslock: '\u0e13'
     capslock+shift: '\u0e22'
-    ralt: '\u0064'
 }
 
-key V {
+key B {
     label: '\u0e08'
     base: '\u0e08'
     shift: '\u0e4a'
     capslock: '\u0e4a'
     capslock+shift: '\u0e08'
-    ralt: '\u0076'
 }
 
-key K {
+key N {
     label: '\u0e04'
     base: '\u0e04'
     shift: '\u0e4b'
@@ -445,7 +429,7 @@ key K {
     ralt: '\u0e05'
 }
 
-key H {
+key M {
     label: '\u0e35'
     base: '\u0e35'
     shift: '\u0e4c'
@@ -483,6 +467,3 @@ key SLASH {
     ralt: '\u002f'
     ralt+shift: '\u003f'
 }
-
-
-
