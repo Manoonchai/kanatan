@@ -13,7 +13,7 @@ cp assets/* build/assets/
 java -cp build/test org.manoonchai.kanatan.ChordTest
 aapt2 compile --dir res -o build/res.zip
 aapt2 link -I "$jar" --manifest AndroidManifest.xml -A build/assets -o build/base.apk build/res.zip
-javac --release 8 -Xlint:-options -cp "$jar" -d build/classes src/{Kcm,Kanata,Config,Chord,KeyboardService,PhysicalKeys,Setup}.java
+javac --release 8 -Xlint:-options -cp "$jar" -d build/classes src/{Layouts,Kcm,Kanata,Config,Chord,KeyboardService,PhysicalKeys,Setup}.java
 d8 --lib "$jar" --min-api 24 --output build build/classes/org/manoonchai/kanatan/*.class
 zip -qj build/base.apk build/classes.dex
 zipalign -f 4 build/base.apk build/aligned.apk

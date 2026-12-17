@@ -12,17 +12,20 @@ import android.view.inputmethod.InputMethodSubtype;
 
 /** Hardware IME with a minimal escape hatch when the physical keyboard is absent. */
 public class KeyboardService extends InputMethodService {
-    private boolean isThai;
+    private boolean custom;
+    private Layouts layouts;
     private Kanata config;
-    private Kcm english,thaiLayout;
+    private Kcm english,activeMap;
     private void loadConfig() {
         clearChords();
         config=preferences(this).getBoolean("chords",true)?Kanata.parse(Config.source(this)):new Kanata();
-        english=Kcm.parse(Config.source(this,Config.EN));
-        thaiLayout=Kcm.parse(Config.source(this,Config.TH));
+        english=Kcm.parse(layouts.shortcuts());
+        String name=layouts.active();
+        custom=!Config.EN.equals(name);
+        activeMap=custom?Kcm.parse(layouts.read(name)):english;
     }
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = (p,key) -> {
-        if (Config.KEY.equals(key) || Config.EN.equals(key) || Config.TH.equals(key) || "chords".equals(key)) {
+        if (Config.KEY.equals(key) || Layouts.REVISION.equals(key) || "chords".equals(key)) {
             loadConfig();
         }
     };
@@ -47,11 +50,11 @@ public class KeyboardService extends InputMethodService {
 
     @Override public void onCreate() {
         super.onCreate();
+        layouts=new Layouts(this);
         loadConfig();
         preferences(this).registerOnSharedPreferenceChangeListener(changes);
         enableLanguages(this);
-        InputMethodSubtype current = manager().getCurrentInputMethodSubtype();
-        isThai = current != null && thai(current);
+
     }
 
     @Override public View onCreateInputView() {
@@ -81,8 +84,9 @@ public class KeyboardService extends InputMethodService {
 
     @Override protected void onCurrentInputMethodSubtypeChanged(InputMethodSubtype subtype) {
         super.onCurrentInputMethodSubtypeChanged(subtype);
-        clearChords();
-        isThai = subtype != null && thai(subtype);
+        if (subtype==null || layouts==null) return;
+        String name=thai(subtype)?Config.TH:Config.EN;
+        if (layouts.enabled().contains(name)) layouts.select(name);
     }
 
     private InputMethodManager manager() { return (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); }
@@ -95,19 +99,10 @@ public class KeyboardService extends InputMethodService {
     }
 
     private boolean toggleLanguage() {
-        InputMethodManager im = manager();
-        for (InputMethodInfo info : im.getEnabledInputMethodList()) {
-            if (!info.getPackageName().equals(getPackageName())) continue;
-            java.util.List<InputMethodSubtype> enabled = im.getEnabledInputMethodSubtypeList(info, true);
-            int current = enabled.indexOf(im.getCurrentInputMethodSubtype());
-            int next = nextIndex(enabled.size(), current);
-            if (next < 0 || next == current) return false;
-            InputMethodSubtype target = enabled.get(next);
-            if (Build.VERSION.SDK_INT >= 28) switchInputMethod(info.getId(), target);
-            else im.setInputMethodAndSubtype(getWindow().getWindow().getAttributes().token, info.getId(), target);
-            return true;
-        }
-        return false;
+        String name=layouts.cycle();
+        if (name==null) return false;
+        android.widget.Toast.makeText(this,name,android.widget.Toast.LENGTH_SHORT).show();
+        return true;
     }
 
     private final java.util.Set<Integer> languageKeys = new java.util.HashSet<>();
@@ -141,8 +136,8 @@ public class KeyboardService extends InputMethodService {
             android.view.InputDevice device = event.getDevice();
             if (device != null && config.excluded.contains(device.getName())) return super.onKeyDown(code,event);
             PhysicalKeys keys = keyboards.computeIfAbsent(event.getDeviceId(),
-                    id -> new PhysicalKeys(this::getCurrentInputConnection, chordHandler, config, english, thaiLayout));
-            keys.thai = isThai;
+                    id -> new PhysicalKeys(this::getCurrentInputConnection, chordHandler, config, english, activeMap));
+            keys.custom = custom;
             EditorInfo editor=getCurrentInputEditorInfo();
             keys.raw=editor==null || editor.inputType==android.text.InputType.TYPE_NULL;
             if (keys.down(event)) return true;

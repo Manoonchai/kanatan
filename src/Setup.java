@@ -19,36 +19,103 @@ public class Setup extends Activity {
     private TextView status;
     private LinearLayout languages;
 
-    private void showLanguages(InputMethodInfo info) {
+    private Layouts layouts;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener updates=(prefs,key)->{
+        if (Layouts.REVISION.equals(key)) refresh();
+    };
+    @Override protected void onStart() {
+        super.onStart();
+        KeyboardService.preferences(this).registerOnSharedPreferenceChangeListener(updates);
+    }
+    @Override protected void onStop() {
+        KeyboardService.preferences(this).unregisterOnSharedPreferenceChangeListener(updates);
+        super.onStop();
+    }
+    private void message(String s) { android.widget.Toast.makeText(this,s,android.widget.Toast.LENGTH_LONG).show(); }
+
+    private void edit(String name) {
+        startActivity(new Intent(this,Config.class).putExtra("file",name));
+    }
+    private void showLanguages() {
         languages.removeAllViews();
-        if (info == null || android.os.Build.VERSION.SDK_INT < 34) return;
-        java.util.List<android.view.inputmethod.InputMethodSubtype> enabled =
-            manager().getEnabledInputMethodSubtypeList(info, true);
-        for (int i = 0; i < info.getSubtypeCount(); i++) {
-            android.view.inputmethod.InputMethodSubtype subtype = info.getSubtypeAt(i);
-            Switch row = new Switch(this);
-            row.setText(subtype.getDisplayName(this, getPackageName(), getApplicationInfo()));
-            row.setTextSize(17);
-            row.setMinimumHeight((int)(48 * getResources().getDisplayMetrics().density));
-            row.setChecked(enabled.contains(subtype));
-            row.setOnClickListener(v -> {
-                java.util.List<android.view.inputmethod.InputMethodSubtype> selected =
-                    new java.util.ArrayList<>(manager().getEnabledInputMethodSubtypeList(info, true));
-                if (row.isChecked()) {
-                    if (!selected.contains(subtype)) selected.add(subtype);
-                } else selected.remove(subtype);
-                if (selected.isEmpty()) {
-                    row.setChecked(true);
-                    android.widget.Toast.makeText(this,"Keep at least one layout enabled",0).show();
-                    return;
-                }
-                int[] ids = new int[selected.size()];
-                for (int j=0; j<ids.length; j++) ids[j] = selected.get(j).hashCode();
-                manager().setExplicitlyEnabledInputMethodSubtypes(info.getId(),ids);
-                languages.postDelayed(this::refresh,250);
+        String active=layouts.active();
+        for (String name:layouts.names()) {
+            LinearLayout row=new LinearLayout(this);
+            Switch toggle=new Switch(this);
+            toggle.setText(name+(name.equals(active)?"  •  Active":""));
+            toggle.setChecked(layouts.enabled(name));
+            toggle.setOnClickListener(v -> {
+                try { layouts.change(name,toggle.isChecked(),false); }
+                catch (IllegalArgumentException e) { message(e.getMessage()); }
+                refresh();
             });
+            row.addView(toggle,new LinearLayout.LayoutParams(0,-2,1));
+            Button menu=new Button(this);
+            menu.setText("Manage");
+            menu.setAllCaps(false);
+            menu.setContentDescription("Manage "+name);
+            menu.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+                .setTitle(name).setItems(new String[]{"Use now","Edit or export","Duplicate","Remove"},(d,i)->{
+                    if (i==0) { layouts.select(name); refresh(); }
+                    if (i==1) edit(name);
+                    if (i==2) add(name.substring(0,name.length()-4)+" copy.kcm",layouts.read(name));
+                    if (i==3) new android.app.AlertDialog.Builder(this)
+                        .setTitle("Remove "+name+"?")
+                        .setMessage("This deletes the local file and its edits. Export it first to keep a copy.")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,which)->{
+                            try { layouts.change(name,false,true); }
+                            catch (IllegalArgumentException e) { message(e.getMessage()); }
+                            refresh();
+                        }).show();
+                }).show());
+            row.addView(menu);
             languages.addView(row);
         }
+    }
+    private void add(String initial,String text) {
+        EditText input=new EditText(this);
+        input.setSingleLine();
+        input.setText(initial);
+        input.selectAll();
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle("Name the new layout").setView(input)
+            .setNegativeButton("Cancel",null).setPositiveButton("Add",null).show();
+        dialog.getButton(-1).setOnClickListener(v->{
+            try {
+                String name=Layouts.normalize(input.getText().toString());
+                layouts.add(name,text);
+                dialog.dismiss();
+                refresh();
+                edit(name);
+            } catch (IllegalArgumentException e) { input.setError(e.getMessage()); }
+        });
+    }
+    private void addLayout() {
+        new android.app.AlertDialog.Builder(this).setTitle("Add layout")
+            .setItems(new String[]{"Import .kcm file","Start from ColemakDHm","Start from Manoonchai"},(d,i)->{
+                if (i==0) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),10);
+                else {
+                    String name=i==1?Config.EN:Config.TH;
+                    add(layouts.names().contains(name)?"new-layout.kcm":name,Config.bundled(this,name));
+                }
+            }).show();
+    }
+
+    @Override protected void onActivityResult(int code,int result,Intent data) {
+        super.onActivityResult(code,result,data);
+        if (code!=10 || result!=RESULT_OK || data==null || data.getData()==null) return;
+        android.net.Uri uri=data.getData();
+        try {
+            String name="imported.kcm";
+            String column=android.provider.OpenableColumns.DISPLAY_NAME;
+            try (android.database.Cursor c=getContentResolver().query(uri,new String[]{column},null,null,null)) {
+                if (c!=null && c.moveToFirst() && !c.isNull(0)) name=c.getString(0);
+            }
+            String text=Config.read(getContentResolver().openInputStream(uri));
+            Kcm.parse(text);
+            add(name,text);
+        } catch (java.io.IOException | RuntimeException e) { message("Import failed • "+e.getMessage()); }
     }
 
     private TextView line(String text, int size) {
@@ -88,6 +155,7 @@ public class Setup extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        layouts=new Layouts(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
         content = new LinearLayout(this);
@@ -109,14 +177,11 @@ public class Setup extends Activity {
         languages = new LinearLayout(this);
         languages.setOrientation(LinearLayout.VERTICAL);
         content.addView(languages);
-        if (android.os.Build.VERSION.SDK_INT < 34) button("Choose languages", () -> startActivity(
-            new Intent(Settings.ACTION_INPUT_METHOD_SUBTYPE_SETTINGS).putExtra(Settings.EXTRA_INPUT_METHOD_ID,
-                new android.content.ComponentName(this, KeyboardService.class).flattenToShortString())));
+        button("+ Add layout", this::addLayout);
         line("Use US QWERTY in Android for both languages. Kanatan translates the physical keys. Ctrl+Space switches language.", 15);
         button("Physical keyboard settings", () -> open(Settings.ACTION_HARD_KEYBOARD_SETTINGS));
         option("Kanata physical keymaps", "chords");
-        for (String name:new String[]{Config.KEY,Config.EN,Config.TH})
-            button("Edit or import "+name, () -> startActivity(new Intent(this,Config.class).putExtra("file",name)));
+        button("Edit or import kanata.kbd", () -> edit(Config.KEY));
         line("Default config: Pause briefly, then hold S and D together. Use physical H J K L for ← ↓ ↑ →, F for Backspace or ; for Delete. Release either key to exit.", 15);
         EditText field = new EditText(this);
         field.setHint("Type here to test");
@@ -135,17 +200,17 @@ public class Setup extends Activity {
         if (!focused) return;
         KeyboardService.enableLanguages(this);
         refresh();
-        languages.postDelayed(this::refresh,300);
+
     }
 
     private void refresh() {
         InputMethodInfo ours = null;
         for (InputMethodInfo info : manager().getEnabledInputMethodList())
             if (info.getPackageName().equals(getPackageName())) ours = info;
-        showLanguages(ours);
+        showLanguages();
         String current = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
         boolean selected = ours != null && ours.getId().equals(current);
         status.setText(ours == null ? "Not turned on yet" : !selected ? "Turned on, not selected"
-            : "Ready • " + manager().getEnabledInputMethodSubtypeList(ours,true).size() + " enabled");
+            : "Ready • " + layouts.enabled().size() + " enabled");
     }
 }

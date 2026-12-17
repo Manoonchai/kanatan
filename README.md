@@ -1,19 +1,28 @@
 # Kanatan
 
-Kanatan is an Android input method for physical keyboards. It translates scan codes into ColemakDHm or Manoonchai text and supports a subset of Kanata keybindings. The APK contains both layouts and their editor. It works without a companion layout pack, root, Accessibility, or network access.
+Kanatan is an Android input method for physical keyboards. It translates scan codes using one editable KCM file per layout and supports a subset of Kanata keybindings. The APK contains both layouts and their editor. It works without a companion layout pack, root, Accessibility, or network access.
 
 ## Try it
 
 1. Install Kanatan, open it, and enable and select it as your input method. Keep a touch keyboard enabled as well.
 2. Use a physical keyboard that sends ordinary QWERTY positions. In Android's physical keyboard settings, choose US QWERTY for Kanatan where available. No custom Android layout assignment is required.
-3. Enable English and Thai in Kanatan. On Android versions before 14, use Android's language settings. Press Ctrl+Space to switch. In the test field, physical E should type **f** in English. Physical A should type **ง** in Thai, or **ษ** with Shift.
+3. Enable layouts in Kanatan. Press Ctrl+Space to cycle through enabled files. In the test field, physical E should type **f** in English. Physical A should type **ง** in Thai, or **ษ** with Shift.
 4. Pause for 200 ms, press physical S and D within 50 ms of each other, and hold both. H/J/K/L move the cursor. Release either chord key to exit.
 
 The touch strip has two buttons. **Kanatan** opens settings and **Switch keyboard** opens Android's keyboard picker. Select your usual touch keyboard when you need to type on screen.
 
+## Manage layouts
+
+Use **+ Add layout** to import a KCM or start from either bundled template. Choose a unique name. The app saves a private copy, selects it and opens the editor. Editing or deleting a copy does not change the original document.
+
+- **Manage** offers Use now, Edit or export, Duplicate, and Remove.
+- The switch next to each file controls whether Ctrl+Space visits it. Keep at least one enabled. Removing or disabling the active file selects the first remaining enabled file.
+- Restore removed defaults using **+ Add layout** and the relevant template. Export edits before deleting.
+- Android's picker retains its English and Thai subtype entries. Additional files are selected inside Kanatan. Shortcuts use colemak-dhm.kcm, falling back to the bundled English map if removed. Only colemak-dhm.kcm receives English punctuation overrides.
+
 ## Edit on the device
 
-Choose a file in setup. Edit the draft or import UTF-8 text (128 KiB maximum). **Apply** validates the draft and reloads the running IME. **Export** saves the draft, including unsaved edits. **Reset** loads the bundled file into the editor. Apply again to restore it.
+Choose a file in setup. Edit the draft or import UTF-8 text (128 KiB maximum). **Apply** validates the draft and reloads the running IME. **Export** saves the draft, including unsaved edits. **Reset** loads the bundled file into the editor. Apply again to restore it. On custom files, **Revert** reloads the saved copy.
 
 | File | Purpose |
 | --- | --- |

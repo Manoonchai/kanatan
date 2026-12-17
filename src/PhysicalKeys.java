@@ -12,16 +12,16 @@ final class PhysicalKeys implements Chord.Output<KeyEvent> {
     private final Chord<KeyEvent> chord;
     private final Runnable timeout;
     private final Kanata config;
-    boolean thai, raw;
-    private final Kcm english, manoonchai;
+    boolean custom, raw;
+    private final Kcm english, layout;
     private final Map<Integer,String> typed = new HashMap<>();
     private final Map<Integer,KeyEvent> held = new HashMap<>(), taps = new HashMap<>();
     private final Map<Integer,Kanata.Bind> modifiers = new HashMap<>();
     private final Set<Integer> used = new HashSet<>();
     private KeyEvent extra;
-    PhysicalKeys(java.util.function.Supplier<InputConnection> connection, Handler handler,Kanata config,Kcm english,Kcm manoonchai) {
+    PhysicalKeys(java.util.function.Supplier<InputConnection> connection, Handler handler,Kanata config,Kcm english,Kcm layout) {
         this.english=english;
-        this.manoonchai=manoonchai;
+        this.layout=layout;
         this.connection=connection;
         this.handler=handler;
         this.config=config;
@@ -144,7 +144,7 @@ final class PhysicalKeys implements Chord.Output<KeyEvent> {
         if (raw || (meta & (META_CTRL_MASK | META_META_MASK | META_ALT_LEFT_ON))!=0) return false;
         boolean altGr=(meta & META_ALT_RIGHT_ON)!=0;
         if (!altGr && (meta & META_ALT_ON)!=0) return false;
-        String value=(thai?manoonchai:english).translate(scan,(meta&META_SHIFT_ON)!=0,
+        String value=(custom?layout:english).translate(scan,(meta&META_SHIFT_ON)!=0,
             (meta&META_CAPS_LOCK_ON)!=0,altGr);
         InputConnection ic=connection.get();
         if (value==null || ic==null || !ic.commitText(value,1)) return false;
@@ -174,7 +174,7 @@ final class PhysicalKeys implements Chord.Output<KeyEvent> {
             return true;
         }
         String name=b==null?null:b.key;
-        if (b==null && !thai && (m & (META_CTRL_MASK|META_ALT_MASK|META_META_MASK))==0) {
+        if (b==null && !custom && (m & (META_CTRL_MASK|META_ALT_MASK|META_META_MASK))==0) {
             name=config.overrides.get(scan+((m&META_SHIFT_ON)!=0?1000:0));
             if (name!=null) m &= ~META_SHIFT_MASK;
         }

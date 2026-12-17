@@ -16,7 +16,46 @@ public class HardwareTest extends Instrumentation {
     private void check(boolean result) {
         if (!result) throw new AssertionError("Events: "+events);
     }
+    private void layoutFiles() {
+        android.content.Context ctx=getTargetContext();
+        java.io.File dir=ctx.getDir("layout-tests",0);
+        android.content.SharedPreferences prefs=ctx.getSharedPreferences("layout-tests",0);
+        prefs.edit().clear().apply();
+        for (java.io.File file:dir.listFiles()) file.delete();
+        Layouts files=new Layouts(ctx,dir,prefs);
+        String text=files.read(Config.EN);
+        check(files.names().size()==2 && files.active().equals(Config.EN));
+        for (String bad:new String[]{"../x.kcm","a/b","   ",".kcm","x\\y"}) {
+            try { Layouts.normalize(bad); throw new AssertionError(bad); }
+            catch (IllegalArgumentException expected) {}
+        }
+        String extra=Layouts.normalize("Custom");
+        files.add(extra,text.replace("base: 'a'","base: 'x'"));
+        check(new java.io.File(dir,"Custom.kcm").isFile());
+        check(files.active().equals(extra) && files.names().size()==3);
+        check("x".equals(Kcm.parse(files.read(extra)).text(30,"base")));
+        try { files.add("CUSTOM.kcm",text); throw new AssertionError(); }
+        catch (IllegalArgumentException expected) {}
+        try { files.save(extra,"bad"); throw new AssertionError(); }
+        catch (IllegalArgumentException expected) {}
+        check("x".equals(Kcm.parse(files.read(extra)).text(30,"base")));
+        check(files.cycle().equals(Config.EN) && files.cycle().equals(Config.TH));
+        files.change(Config.TH,false,false);
+        check(files.cycle().equals(extra));
+        files.change(extra,false,true);
+        check(!new java.io.File(dir,extra).exists() && files.active().equals(Config.EN));
+        try { files.change(Config.EN,false,true); throw new AssertionError(); }
+        catch (IllegalArgumentException expected) {}
+        files.select(Config.TH);
+        files.change(Config.EN,false,true);
+        files=new Layouts(ctx,dir,prefs);
+        check(files.active().equals(Config.TH) && files.names().size()==1 && files.cycle()==null);
+        check(!files.shortcuts().isEmpty());
+        files.add(Config.EN,text);
+        check(files.names().size()==2);
+    }
     private void test() {
+        layoutFiles();
         check(KeyboardService.nextIndex(2,0)==1 && KeyboardService.nextIndex(2,1)==0);
         check(KeyboardService.nextIndex(3,1)==2 && KeyboardService.nextIndex(1,0)==0);
         int[] clicks = {0,0};
@@ -103,7 +142,7 @@ public class HardwareTest extends Instrumentation {
         check(standalone.down(key(25,KEYCODE_P,ACTION_DOWN,t++)));
         check(standalone.up(key(25,KEYCODE_P,ACTION_UP,t++)));
         check(text.toString().equals("rff:"));
-        standalone.thai=true;
+        standalone.custom=true;
         t+=500;
         check(standalone.down(key(30,KEYCODE_A,ACTION_DOWN,t++)));
         check(standalone.up(key(30,KEYCODE_A,ACTION_UP,t++)));

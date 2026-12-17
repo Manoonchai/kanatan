@@ -14,6 +14,7 @@ public final class Config extends Activity {
     private static final int LIMIT=128*1024;
     static final String KEY="kanata.kbd";
     static final String EN="colemak-dhm.kcm", TH="manoonchai.kcm";
+    private Layouts layouts;
     private String file;
     private EditText editor;
     private TextView status;
@@ -75,7 +76,10 @@ public final class Config extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         file=getIntent().getStringExtra("file");
-        if (!EN.equals(file) && !TH.equals(file)) file=KEY;
+        layouts=new Layouts(this);
+        if (file==null) file=KEY;
+        if (!KEY.equals(file) && !layouts.names().contains(file)) { finish(); return; }
+        boolean bundled=KEY.equals(file) || Layouts.bundled(file);
         setTitle(file);
         LinearLayout page=new LinearLayout(this);
         page.setFitsSystemWindows(true);
@@ -87,9 +91,9 @@ public final class Config extends Activity {
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
         button(bar,"Export",() -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE,file),2));
-        button(bar,"Reset",() -> new android.app.AlertDialog.Builder(this)
-            .setMessage("Load the bundled config into the editor? Apply to activate it.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Load",(d,i)-> draft(bundled(this,file))).show());
+        button(bar,bundled?"Reset":"Revert",() -> new android.app.AlertDialog.Builder(this)
+            .setMessage(bundled?"Load the bundled config into the editor? Apply to activate it.":"Discard draft and reload saved layout?")
+            .setNegativeButton("Cancel",null).setPositiveButton("Load",(d,i)-> draft(bundled?bundled(this,file):layouts.read(file))).show());
         status=new TextView(this);
         status.setPadding(24,12,24,12);
         status.setText("Local config • Import or edit, then tap Apply. Switch to a touch keyboard to type.");
@@ -102,7 +106,7 @@ public final class Config extends Activity {
             android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         editor.setHorizontallyScrolling(true);
         editor.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
-        editor.setText(source(this,file));
+        editor.setText(KEY.equals(file)?source(this):layouts.read(file));
         editor.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
             public void onTextChanged(CharSequence s,int start,int before,int count) {
@@ -118,8 +122,7 @@ public final class Config extends Activity {
                 if (!KEY.equals(file)) {
                     String text=editor.getText().toString();
                     if (text.getBytes(StandardCharsets.UTF_8).length>LIMIT) throw new IllegalArgumentException("Maximum size is 128 KiB");
-                    Kcm.parse(text);
-                    KeyboardService.preferences(this).edit().putString(file,text).apply();
+                    layouts.save(file,text);
                     status.setText("Applied • "+file);
                     return;
                 }
