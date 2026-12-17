@@ -1,0 +1,149 @@
+package org.manoonchai.kanatan;
+
+import android.app.Instrumentation;
+import android.os.*;
+import android.view.KeyEvent;
+import android.view.inputmethod.BaseInputConnection;
+import java.util.*;
+import static android.view.KeyEvent.*;
+
+public class HardwareTest extends Instrumentation {
+    @Override public void onCreate(Bundle args) { start(); }
+    private final List<KeyEvent> events = new ArrayList<>();
+    private KeyEvent key(int scan, int code, int action, long t) {
+        return new KeyEvent(t,t,action,code,0,0,7,scan);
+    }
+    private void check(boolean result) {
+        if (!result) throw new AssertionError("Events: "+events);
+    }
+    private void test() {
+        check(KeyboardService.nextIndex(2,0)==1 && KeyboardService.nextIndex(2,1)==0);
+        check(KeyboardService.nextIndex(3,1)==2 && KeyboardService.nextIndex(1,0)==0);
+        int[] clicks = {0,0};
+        android.widget.LinearLayout row = KeyboardService.shortcuts(getTargetContext(),
+            () -> clicks[0]++, () -> clicks[1]++);
+        check(row.getChildCount() == 2);
+        row.getChildAt(0).performClick();
+        row.getChildAt(1).performClick();
+        check(clicks[0] == 1 && clicks[1] == 1);
+        Kcm en=Kcm.parse(Config.bundled(getTargetContext(),Config.EN));
+        Kcm th=Kcm.parse(Config.bundled(getTargetContext(),Config.TH));
+        StringBuilder text=new StringBuilder();
+        BaseInputConnection sink = new BaseInputConnection(new android.view.View(getTargetContext()),false) {
+            @Override public boolean commitText(CharSequence value,int cursor) { text.append(value); return true; }
+            @Override public boolean sendKeyEvent(KeyEvent event) { events.add(event); return true; }
+        };
+        PhysicalKeys p = new PhysicalKeys(() -> sink,new Handler(Looper.getMainLooper()),Kanata.parse(Config.bundled(getTargetContext())),en,th);
+        p.raw=true;
+        long t = SystemClock.uptimeMillis();
+        check(p.down(key(31,KEYCODE_R,ACTION_DOWN,t)));
+        check(p.down(key(32,KEYCODE_S,ACTION_DOWN,t+24)));
+        check(p.down(key(35,KEYCODE_M,ACTION_DOWN,t+35)));
+        check(p.up(key(35,KEYCODE_M,ACTION_UP,t+65)));
+        check(p.down(key(47,KEYCODE_D,ACTION_DOWN,t+80)));
+        check(p.up(key(31,KEYCODE_R,ACTION_UP,t+100)));
+        check(p.up(key(47,KEYCODE_D,ACTION_UP,t+101)));
+        check(p.up(key(32,KEYCODE_S,ACTION_UP,t+102)));
+        check(events.size()==4 && events.get(0).getKeyCode()==KEYCODE_DPAD_LEFT
+            && events.get(1).getAction()==ACTION_UP && events.get(2).isCtrlPressed()
+            && events.get(2).getKeyCode()==KEYCODE_V && events.get(3).getAction()==ACTION_UP);
+        check(!p.down(key(35,KEYCODE_M,ACTION_DOWN,t+105)));
+        check(p.down(key(31,KEYCODE_R,ACTION_DOWN,t+400)));
+        check(p.up(key(31,KEYCODE_R,ACTION_UP,t+420)));
+        check(events.size()==6 && events.get(4).getKeyCode()==KEYCODE_R);
+        events.clear();
+        t += 900;
+        for (int scan : new int[]{33,30,32,31}) check(p.down(key(scan,KEYCODE_A,ACTION_DOWN,t++)));
+        check(events.size()==1 && events.get(0).getKeyCode()==KEYCODE_DEL && events.get(0).isAltPressed());
+        for (int scan : new int[]{30,33,31,32}) check(p.up(key(scan,KEYCODE_A,ACTION_UP,t++)));
+        check(events.size()==2 && events.get(1).getAction()==ACTION_UP);
+        t += 300;
+        for (int scan : new int[]{31,30,32}) check(p.down(key(scan,KEYCODE_A,ACTION_DOWN,t++)));
+        check(p.down(key(38,KEYCODE_I,ACTION_DOWN,t++)));
+        check(events.get(2).isAltPressed() && events.get(2).getKeyCode()==KEYCODE_DPAD_RIGHT);
+        for (int scan : new int[]{38,31,32,30}) check(p.up(key(scan,KEYCODE_A,ACTION_UP,t++)));
+        t += 300;
+        for (int scan : new int[]{31,32,33}) check(p.down(key(scan,KEYCODE_A,ACTION_DOWN,t++)));
+        for (int scan : new int[]{33,31,32}) check(p.up(key(scan,KEYCODE_A,ACTION_UP,t++)));
+        check(events.get(4).getKeyCode()==KEYCODE_DEL && !events.get(4).isAltPressed());
+        int[][] taps = {{42,KEYCODE_9,1},{54,KEYCODE_0,1},{125,KEYCODE_MINUS,0},
+            {56,KEYCODE_MINUS,1},{58,KEYCODE_ESCAPE,0},{126,KEYCODE_DEL,0},
+            {92,KEYCODE_DEL,0},{93,KEYCODE_DEL,0},{94,KEYCODE_MINUS,1},{43,KEYCODE_ENTER,0},
+            {25,KEYCODE_SEMICOLON,1},{40,KEYCODE_APOSTROPHE,1}};
+        for (int[] value : taps) {
+            events.clear();
+            check(p.down(key(value[0],KEYCODE_UNKNOWN,ACTION_DOWN,t++)));
+            check(p.up(key(value[0],KEYCODE_UNKNOWN,ACTION_UP,t++)));
+            check(events.size()==2 && events.get(0).getKeyCode()==value[1]
+                && events.get(0).isShiftPressed()==(value[2]==1));
+        }
+        events.clear();
+        check(p.down(key(42,KEYCODE_SHIFT_LEFT,ACTION_DOWN,t++)));
+        check(p.down(key(25,KEYCODE_P,ACTION_DOWN,t++)));
+        check(p.up(key(25,KEYCODE_P,ACTION_UP,t++)));
+        check(p.up(key(42,KEYCODE_SHIFT_LEFT,ACTION_UP,t++)));
+        check(events.size()==2 && events.get(0).getKeyCode()==KEYCODE_SEMICOLON && !events.get(0).isShiftPressed());
+        events.clear();
+        check(p.down(key(58,KEYCODE_ALT_RIGHT,ACTION_DOWN,t++)));
+        check(p.down(key(35,KEYCODE_M,ACTION_DOWN,t++)));
+        check(events.size()==1 && events.get(0).isMetaPressed());
+        check(p.up(key(35,KEYCODE_M,ACTION_UP,t++)));
+        check(p.up(key(58,KEYCODE_ALT_RIGHT,ACTION_UP,t++)));
+        check(events.size()==2);
+        p.cancel();
+        events.clear();
+        PhysicalKeys standalone=new PhysicalKeys(() -> sink,new Handler(Looper.getMainLooper()),
+            Kanata.parse(Config.bundled(getTargetContext())),en,th);
+        t+=500;
+        check(standalone.down(key(31,KEYCODE_S,ACTION_DOWN,t++)));
+        check(standalone.up(key(31,KEYCODE_S,ACTION_UP,t++)));
+        check(standalone.down(key(18,KEYCODE_E,ACTION_DOWN,t++)));
+        check(standalone.down(KeyEvent.changeTimeRepeat(key(18,KEYCODE_E,ACTION_DOWN,t),t++,1)));
+        check(standalone.up(key(18,KEYCODE_E,ACTION_UP,t++)));
+        check(standalone.down(key(25,KEYCODE_P,ACTION_DOWN,t++)));
+        check(standalone.up(key(25,KEYCODE_P,ACTION_UP,t++)));
+        check(text.toString().equals("rff:"));
+        standalone.thai=true;
+        t+=500;
+        check(standalone.down(key(30,KEYCODE_A,ACTION_DOWN,t++)));
+        check(standalone.up(key(30,KEYCODE_A,ACTION_UP,t++)));
+        check(standalone.down(key(42,KEYCODE_SHIFT_LEFT,ACTION_DOWN,t++)));
+        check(standalone.down(key(30,KEYCODE_A,ACTION_DOWN,t++)));
+        check(standalone.up(key(30,KEYCODE_A,ACTION_UP,t++)));
+        check(standalone.up(key(42,KEYCODE_SHIFT_LEFT,ACTION_UP,t++)));
+        check(text.toString().equals("rff:งษ"));
+        t+=500;
+        check(standalone.down(key(31,KEYCODE_S,ACTION_DOWN,t++)));
+        check(standalone.down(key(32,KEYCODE_D,ACTION_DOWN,t++)));
+        check(standalone.down(key(35,KEYCODE_H,ACTION_DOWN,t++)));
+        check(events.size()==1 && events.get(0).getKeyCode()==KEYCODE_DPAD_LEFT);
+        standalone.cancel();
+        android.content.Context ctx=getTargetContext();
+        android.content.SharedPreferences prefs=KeyboardService.preferences(ctx);
+        String saved=prefs.getString(Config.KEY,null);
+        String alternate=Config.bundled(ctx).replace("(s d)","(j k)").replace("h left","h home");
+        try {
+            Config.apply(ctx,alternate);
+            try { Config.apply(ctx,alternate+"(include invalid)"); throw new AssertionError(); }
+            catch (IllegalArgumentException expected) { check(Config.source(ctx).equals(alternate)); }
+            PhysicalKeys custom=new PhysicalKeys(() -> sink,new Handler(Looper.getMainLooper()),
+                Kanata.parse(Config.source(ctx)),en,th);
+            events.clear();
+            check(custom.down(key(36,KEYCODE_N,ACTION_DOWN,t++)));
+            check(custom.down(key(37,KEYCODE_E,ACTION_DOWN,t++)));
+            check(custom.down(key(35,KEYCODE_M,ACTION_DOWN,t++)));
+            check(events.size()==1 && events.get(0).getKeyCode()==KEYCODE_MOVE_HOME);
+            custom.cancel();
+        } finally {
+            prefs.edit().putString(Config.KEY,saved).apply();
+        }
+    }
+    @Override public void onStart() {
+        Bundle b = new Bundle();
+        runOnMainSync(() -> {
+            try { test(); b.putString("result","PASS"); }
+            catch (Throwable e) { b.putString("result",e.toString()); }
+        });
+        finish(-1,b);
+    }
+}

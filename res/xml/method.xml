@@ -1,0 +1,9 @@
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="org.manoonchai.kanatan.Setup">
+    <subtype android:label="@string/english" android:subtypeId="1" android:languageTag="en-US"
+        android:imeSubtypeLocale="en_US" android:imeSubtypeMode="keyboard" android:isAsciiCapable="true"
+        />
+    <subtype android:label="@string/thai" android:subtypeId="2" android:languageTag="th-TH"
+        android:imeSubtypeLocale="th_TH" android:imeSubtypeMode="keyboard"
+        />
+</input-method>

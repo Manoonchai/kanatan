@@ -1,0 +1,137 @@
+package org.manoonchai.kanatan;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.widget.*;
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+
+public final class Config extends Activity {
+    private static final int LIMIT=128*1024;
+    static final String KEY="kanata.kbd";
+    static final String EN="colemak-dhm.kcm", TH="manoonchai.kcm";
+    private String file;
+    private EditText editor;
+    private TextView status;
+
+    static String read(InputStream input) throws IOException {
+        if (input==null) throw new IOException("Cannot open file");
+        try (InputStream in=input) {
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            byte[] block=new byte[4096];
+            int n;
+            while ((n=in.read(block))!=-1) {
+                if (out.size()+n>LIMIT) throw new IOException("Maximum config size is 128 KiB");
+                out.write(block,0,n);
+            }
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(out.toByteArray())).toString()
+                .replaceFirst("^\uFEFF","");
+        }
+    }
+    static String bundled(Context context) {
+        return bundled(context,KEY);
+    }
+    static String bundled(Context context,String name) {
+        try { return read(context.getAssets().open(name)); }
+        catch (IOException e) { throw new IllegalStateException(e); }
+    }
+    static String source(Context context) {
+        return source(context,KEY);
+    }
+    static String source(Context context,String name) {
+        String saved=KeyboardService.preferences(context).getString(name,null);
+        return saved==null?bundled(context,name):saved;
+    }
+    static Kanata apply(Context context,String text) {
+        if (text.getBytes(StandardCharsets.UTF_8).length>LIMIT)
+            throw new IllegalArgumentException("Maximum config size is 128 KiB");
+        Kanata parsed=Kanata.parse(text);
+        KeyboardService.preferences(context).edit().putString(KEY,text).apply();
+        return parsed;
+    }
+    private void button(LinearLayout row,String title,Runnable action) {
+        Button b=new Button(this);
+        b.setAllCaps(false);
+        b.setText(title);
+        b.setOnClickListener(v -> action.run());
+        row.addView(b,new LinearLayout.LayoutParams(0,-2,1));
+    }
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        file=getIntent().getStringExtra("file");
+        if (!EN.equals(file) && !TH.equals(file)) file=KEY;
+        setTitle(file);
+        LinearLayout page=new LinearLayout(this);
+        page.setFitsSystemWindows(true);
+        page.setOrientation(LinearLayout.VERTICAL);
+        setContentView(page);
+        LinearLayout bar=new LinearLayout(this);
+        page.addView(bar);
+        button(bar,"Import",() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
+        button(bar,"Export",() -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE,file),2));
+        button(bar,"Reset",() -> new android.app.AlertDialog.Builder(this)
+            .setMessage("Load the bundled config into the editor? Apply to activate it.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Load",(d,i)-> draft(bundled(this,file))).show());
+        status=new TextView(this);
+        status.setPadding(24,12,24,12);
+        status.setText("Local config • Import or edit, then tap Apply. Switch to a touch keyboard to type.");
+        page.addView(status);
+        editor=new EditText(this);
+        editor.setId(100);
+        editor.setTypeface(Typeface.MONOSPACE);
+        editor.setTextSize(14);
+        editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
+            android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        editor.setHorizontallyScrolling(true);
+        editor.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
+        editor.setText(source(this,file));
+        editor.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) {
+                status.setText("Unsaved draft • Apply to activate");
+            }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
+        page.addView(editor,new LinearLayout.LayoutParams(-1,0,1));
+        Button save=new Button(this);
+        save.setText("Apply "+file);
+        save.setOnClickListener(v -> {
+            try {
+                if (!KEY.equals(file)) {
+                    String text=editor.getText().toString();
+                    if (text.getBytes(StandardCharsets.UTF_8).length>LIMIT) throw new IllegalArgumentException("Maximum size is 128 KiB");
+                    Kcm.parse(text);
+                    KeyboardService.preferences(this).edit().putString(file,text).apply();
+                    status.setText("Applied • "+file);
+                    return;
+                }
+                Kanata k=apply(this,editor.getText().toString());
+                status.setText("Applied • "+k.rules.size()+" chords • "+k.layers.size()+(k.layers.size()==1?" layer • ":" layers • ")+k.base.size()+" base mappings");
+            } catch (IllegalArgumentException ex) { status.setText("Not applied • "+ex.getMessage()); }
+        });
+        page.addView(save);
+    }
+    private void draft(String text) {
+        editor.setText(text);
+        editor.setSelection(0);
+        status.setText("Draft loaded • Tap Apply to validate and activate");
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data) {
+        super.onActivityResult(code,result,data);
+        if (result!=RESULT_OK || data==null || data.getData()==null) return;
+        try {
+            if (code==1) draft(read(getContentResolver().openInputStream(data.getData())));
+            if (code==2) try (OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")) {
+                if (out==null) throw new IOException("Cannot write file");
+                out.write(editor.getText().toString().getBytes(StandardCharsets.UTF_8));
+                status.setText("Draft exported");
+            }
+        } catch (IOException | RuntimeException e) { status.setText("File error • "+e.getMessage()); }
+    }
+}

@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.manoonchai.kanatan.test">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+    <instrumentation android:name="org.manoonchai.kanatan.HardwareTest" android:targetPackage="org.manoonchai.kanatan"/>
+    <application/>
+</manifest>
