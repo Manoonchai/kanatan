@@ -2,7 +2,9 @@ package org.manoonchai.kanatan;
 
 import android.content.SharedPreferences;
 import android.inputmethodservice.InputMethodService;
+import android.hardware.input.InputManager;
 import android.os.Build;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -12,6 +14,10 @@ import android.view.inputmethod.InputMethodSubtype;
 
 /** Hardware IME with a minimal escape hatch when the physical keyboard is absent. */
 public class KeyboardService extends InputMethodService {
+    /** The bubble replaces the two-button panel while an external keyboard is attached. */
+    private Bubble bubble;
+    private boolean closedMenu;
+    private boolean attached;
     private boolean custom;
     private Layouts layouts;
     private Kanata config;
@@ -27,7 +33,9 @@ public class KeyboardService extends InputMethodService {
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = (p,key) -> {
         if (Config.KEY.equals(key) || Layouts.REVISION.equals(key) || "chords".equals(key)) {
             loadConfig();
+            if (bubble!=null) bubble.refresh();
         }
+        if (Config.KEY.equals(key) || Bubble.ENABLED.equals(key)) detectKeyboard();
     };
 
     static SharedPreferences preferences(android.content.Context context) {
@@ -54,19 +62,106 @@ public class KeyboardService extends InputMethodService {
         loadConfig();
         preferences(this).registerOnSharedPreferenceChangeListener(changes);
         enableLanguages(this);
-
+        ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(devices,chordHandler);
+        detectKeyboard();
     }
 
     @Override public View onCreateInputView() {
-        return shortcuts(this, () -> startActivity(new android.content.Intent(this, Setup.class)
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)),
-            () -> manager().showInputMethodPicker());
+        Runnable setup=() -> startActivity(new android.content.Intent(this, Setup.class)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
+        Runnable picker=() -> manager().showInputMethodPicker();
+        bubble=attached?new Bubble(this,layouts,preferences(this),setup,picker):null;
+        android.view.Window window=getWindow().getWindow();
+        window.setLayout(-1,bubble!=null?-1:-2);
+        if (Build.VERSION.SDK_INT>=30) {
+            // Android draws hide and switch buttons for the IME. They would float over the app.
+            android.view.WindowInsetsController bars=window.getInsetsController();
+            int strip=android.view.WindowInsets.Type.captionBar();
+            if (bubble!=null) bars.hide(strip); else bars.show(strip);
+            int light=android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            bars.setSystemBarsAppearance(Bubble.night(this)?0:light,light);
+        }
+        return bubble!=null?bubble:shortcuts(this,setup,picker);
+    }
+
+    private final InputManager.InputDeviceListener devices=new InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int id) { detectKeyboard(); }
+        @Override public void onInputDeviceRemoved(int id) { detectKeyboard(); }
+        @Override public void onInputDeviceChanged(int id) { detectKeyboard(); }
+    };
+
+    private boolean external(InputDevice device) {
+        return device!=null && (Build.VERSION.SDK_INT>=29?device.isExternal():!device.isVirtual())
+            && device.supportsSource(InputDevice.SOURCE_KEYBOARD)
+            && device.getKeyboardType()==InputDevice.KEYBOARD_TYPE_ALPHABETIC
+            && !config.excluded.contains(device.getName());
+    }
+
+    private void detectKeyboard() {
+        boolean now=false;
+        if (preferences(this).getBoolean(Bubble.ENABLED,true))
+            for (int id:InputDevice.getDeviceIds()) now|=external(InputDevice.getDevice(id));
+        if (now==attached) return;
+        attached=now;
+        if (bubble!=null || isInputViewShown()) setInputView(onCreateInputView());
+        updateInputViewShown();
+        if (attached && declined) requestShow();
+    }
+
+    /** Android hides input views while a hardware keyboard is open unless the user changes a setting. */
+    @Override public boolean onEvaluateInputViewShown() {
+        return super.onEvaluateInputViewShown() || attached;
+    }
+
+    /** Report zero keyboard height so apps keep their size, and let touches through around the bubble. */
+    @Override public void onComputeInsets(Insets out) {
+        super.onComputeInsets(out);
+        if (bubble==null || !bubble.isAttachedToWindow() || !isInputViewShown()) return;
+        out.contentTopInsets=out.visibleTopInsets=getWindow().getWindow().getDecorView().getHeight();
+        out.touchableInsets=Insets.TOUCHABLE_INSETS_REGION;
+        android.graphics.Rect area=bubble.touchable();
+        int[] at=new int[2];
+        bubble.getLocationInWindow(at);
+        area.offset(at[0],at[1]);
+        out.touchableRegion.set(area);
+    }
+
+    /** Typing brings the bubble back in fields that did not ask for a keyboard. */
+    private void showBubble(KeyEvent event) {
+        if (!attached || event.getRepeatCount()>0 || !(event.isPrintingKey() || event.getKeyCode()==KeyEvent.KEYCODE_SPACE)
+                || !external(event.getDevice())) return;
+        if (bubble!=null) bubble.closeMenu();
+        EditorInfo editor=getCurrentInputEditorInfo();
+        if (!isInputViewShown() && editor!=null && editor.inputType!=android.text.InputType.TYPE_NULL) requestShow();
+    }
+
+    /** True when the app asked for the keyboard while there was nothing to show. */
+    private boolean declined;
+    @Override public boolean onShowInputRequested(int flags,boolean configChange) {
+        boolean show=super.onShowInputRequested(flags,configChange);
+        declined=!show;
+        return show;
+    }
+
+    private void requestShow() {
+        if (Build.VERSION.SDK_INT>=28) {
+            // Android still records a declined request as shown and would ignore the next one.
+            if (declined) requestHideSelf(0);
+            requestShowSelf(0);
+        } else manager().showSoftInputFromInputMethod(getWindow().getWindow().getAttributes().token,0);
+        declined=false;
     }
 
     static android.widget.LinearLayout shortcuts(android.content.Context context, Runnable setup, Runnable picker) {
         android.widget.LinearLayout row = new android.widget.LinearLayout(context);
         int pad = (int)(8 * context.getResources().getDisplayMetrics().density);
         row.setPadding(pad,pad,pad,pad);
+        row.setBackgroundColor(Bubble.night(context)?0xff1b1b21:0xffededf4);
+        // Android 15 and later draw navigation and keyboard buttons over the bottom of the panel.
+        row.setOnApplyWindowInsetsListener((v,insets) -> {
+            v.setPadding(pad,pad,pad,pad+insets.getSystemWindowInsetBottom());
+            return insets;
+        });
         addButton(row, "Kanatan", setup);
         addButton(row, "Switch keyboard", picker);
         return row;
@@ -101,7 +196,7 @@ public class KeyboardService extends InputMethodService {
     private boolean toggleLanguage() {
         String name=layouts.cycle();
         if (name==null) return false;
-        android.widget.Toast.makeText(this,name,android.widget.Toast.LENGTH_SHORT).show();
+        if (bubble==null || !isInputViewShown()) android.widget.Toast.makeText(this,name,android.widget.Toast.LENGTH_SHORT).show();
         return true;
     }
 
@@ -121,17 +216,25 @@ public class KeyboardService extends InputMethodService {
 
     @Override public void onFinishInput() {
         clearChords();
+        declined=false;
         super.onFinishInput();
     }
 
     @Override public void onDestroy() {
         clearChords();
+        ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(devices);
         preferences(this).unregisterOnSharedPreferenceChangeListener(changes);
         super.onDestroy();
     }
 
     /** Ctrl+Space switches language while typing on a physical keyboard. */
     @Override public boolean onKeyDown(int code, KeyEvent event) {
+        if (code==KeyEvent.KEYCODE_BACK && bubble!=null && isInputViewShown()) {
+            // Back closes the menu. Otherwise it belongs to the app, not to the bubble.
+            closedMenu=bubble.closeMenu();
+            return closedMenu;
+        }
+        showBubble(event);
         if (event.getScanCode() > 0 && event.getDeviceId() >= 0 && getCurrentInputConnection() != null) {
             android.view.InputDevice device = event.getDevice();
             if (device != null && config.excluded.contains(device.getName())) return super.onKeyDown(code,event);
@@ -151,6 +254,7 @@ public class KeyboardService extends InputMethodService {
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent event) {
+        if (code==KeyEvent.KEYCODE_BACK && closedMenu) { closedMenu=false; return true; }
         PhysicalKeys keys = keyboards.get(event.getDeviceId());
         if (keys != null && keys.up(event)) return true;
         if (code == KeyEvent.KEYCODE_SPACE && languageKeys.remove(event.getDeviceId())) return true;

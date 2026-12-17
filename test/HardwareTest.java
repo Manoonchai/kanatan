@@ -54,8 +54,78 @@ public class HardwareTest extends Instrumentation {
         files.add(Config.EN,text);
         check(files.names().size()==2);
     }
+    private static void layout(Bubble b,int w,int h) {
+        b.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.AT_MOST));
+        b.layout(0,0,w,h);
+    }
+    private static void drag(Bubble b,int w,int h,float toX,float toY) {
+        android.graphics.Rect r=b.handle();
+        long t=SystemClock.uptimeMillis();
+        float[][] points={{r.exactCenterX(),r.exactCenterY()},{(r.exactCenterX()+toX)/2,(r.exactCenterY()+toY)/2},{toX,toY},{toX,toY}};
+        int[] actions={0,2,2,1};
+        for (int i=0;i<4;i++) {
+            android.view.MotionEvent e=android.view.MotionEvent.obtain(t,t+i*20,actions[i],points[i][0],points[i][1],0);
+            b.dispatchTouchEvent(e);
+            e.recycle();
+        }
+        layout(b,w,h);
+    }
+    private void bubble() {
+        check("EN".equals(Bubble.label(Config.EN)) && "TH".equals(Bubble.label(Config.TH)));
+        check("DV".equals(Bubble.label("dvorak.kcm")) && "X".equals(Bubble.label("x.kcm")));
+        check("dvorak".equals(Bubble.title("dvorak.kcm")));
+        android.content.Context ctx=getTargetContext();
+        java.io.File dir=ctx.getDir("layout-tests",0);
+        android.content.SharedPreferences prefs=ctx.getSharedPreferences("layout-tests",0);
+        prefs.edit().clear().apply();
+        for (java.io.File file:dir.listFiles()) file.delete();
+        Layouts files=new Layouts(ctx,dir,prefs);
+        int[] clicks={0,0};
+        for (int[] size:new int[][]{{1080,2264},{2264,900}}) {
+            int w=size[0], h=size[1];
+            prefs.edit().remove("bubbleSide").remove("bubbleX").remove("bubbleY").apply();
+            files.select(Config.EN);
+            Bubble b=new Bubble(ctx,files,prefs,()->clicks[0]++,()->clicks[1]++);
+            layout(b,w,h);
+            // Fills the window, but only the docked circle is touchable.
+            check(b.getMeasuredHeight()==h);
+            android.graphics.Rect r=b.touchable();
+            check(r.width()==r.height() && r.left>0 && r.right<w/2 && Math.abs(r.centerY()-h/2)<2);
+            // Open middle: expands to a pill and reports the new area.
+            drag(b,w,h,w/2f,h/4f);
+            r=b.touchable();
+            check(r.width()>r.height() && r.left>0 && r.right<w && Math.abs(r.centerY()-h/4)<3);
+            // Right edge, past the corner: docks fully on screen.
+            drag(b,w,h,w,h+500);
+            r=b.touchable();
+            check(r.width()==r.height() && r.left>w/2 && r.right<w && r.bottom<h);
+            // A new view and a rotated window keep the dock.
+            Bubble again=new Bubble(ctx,files,prefs,()->{},()->{});
+            layout(again,h,w);
+            r=again.touchable();
+            check(r.left>h/2 && r.right<h && r.bottom<w && r.top>0);
+            // Menu: takes all touches, stays on screen and selects a layout.
+            check(!b.closeMenu());
+            b.openMenu();
+            layout(b,w,h);
+            check(b.touchable().equals(new android.graphics.Rect(0,0,w,h)));
+            android.graphics.Rect m=b.menuBounds();
+            check(m.left>=0 && m.top>=0 && m.right<=w && m.bottom<=h && !android.graphics.Rect.intersects(m,b.handle()));
+            check(b.menuItem("manoonchai").performClick());
+            check(files.active().equals(Config.TH) && !b.closeMenu());
+            b.openMenu();
+            check(b.menuItem("Kanatan settings").performClick() && !b.closeMenu());
+            b.openMenu();
+            check(b.menuItem("Switch keyboard").performClick() && !b.closeMenu());
+            b.openMenu();
+            check(b.closeMenu());
+        }
+        check(clicks[0]==2 && clicks[1]==2);
+    }
     private void test() {
         layoutFiles();
+        bubble();
         check(KeyboardService.nextIndex(2,0)==1 && KeyboardService.nextIndex(2,1)==0);
         check(KeyboardService.nextIndex(3,1)==2 && KeyboardService.nextIndex(1,0)==0);
         int[] clicks = {0,0};

@@ -20,6 +20,16 @@ Use **+ Add layout** to import a KCM or start from either bundled template. Choo
 - Restore removed defaults using **+ Add layout** and the relevant template. Export edits before deleting.
 - Android's picker retains its English and Thai subtype entries. Additional files are selected inside Kanatan. Shortcuts use colemak-dhm.kcm, falling back to the bundled English map if removed. Only colemak-dhm.kcm receives English punctuation overrides.
 
+## Floating bubble
+
+When an external keyboard is attached, Kanatan replaces its two-button panel with a small bubble that shows the active layout. The app behind it keeps its full size.
+
+- Tap the bubble to choose a layout, open Kanatan or switch keyboards. Tap outside, press Back or type to close the menu.
+- Drag it to the left or right edge to dock it. Drop it elsewhere for a wider pill, then tap the layout name to go to the next layout. Kanatan remembers the position.
+- Disconnect the keyboard to get the panel back. Turn off **Floating bubble with a physical keyboard** to stop using the bubble.
+
+The bubble is drawn in the keyboard's own window, so it appears only while a text field is active and needs no permission to display over other apps.
+
 ## Edit on the device
 
 Choose a file in setup. Edit the draft or import UTF-8 text (128 KiB maximum). **Apply** validates the draft and reloads the running IME. **Export** saves the draft, including unsaved edits. **Reset** loads the bundled file into the editor. Apply again to restore it. On custom files, **Revert** reloads the saved copy.
