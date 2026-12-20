@@ -61,6 +61,8 @@ The build runs layout, config and chord tests and writes Kanatan.apk. It creates
 
 To install the app and its instrumented test package on a test emulator, set ANDROID_SERIAL and run `bash test/run.sh`. The tests send simulated scan codes to the handler and inspect text and shortcut events through a recording Android input connection. Bluetooth hardware and application compatibility require separate testing.
 
+GitHub Actions runs the build and the emulator tests on each pull request and on main. The APK it uploads uses a temporary signing key, so Android will not install it over an existing Kanatan.
+
 ## Sources
 
 - [Kanata configuration](https://github.com/narze/dotfiles/blob/a586ace9f841c8427089f4e57e9490cdf1c5aaff/chezmoi/private_dot_config/kanata/kanata.kbd) from narze/dotfiles
