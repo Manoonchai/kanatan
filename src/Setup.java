@@ -181,6 +181,7 @@ public class Setup extends Activity {
         line("Use US QWERTY in Android for both languages. Kanatan translates the physical keys. Ctrl+Space switches language.", 15);
         button("Physical keyboard settings", () -> open(Settings.ACTION_HARD_KEYBOARD_SETTINGS));
         option("Kanata physical keymaps", "chords");
+        option("Floating bubble with a physical keyboard", Bubble.ENABLED);
         button("Edit or import kanata.kbd", () -> edit(Config.KEY));
         line("Default config: Pause briefly, then hold S and D together. Use physical H J K L for ← ↓ ↑ →, F for Backspace or ; for Delete. Release either key to exit.", 15);
         EditText field = new EditText(this);
